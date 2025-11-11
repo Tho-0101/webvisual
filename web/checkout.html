@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thanh toán</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; padding: 20px; }
+        .checkout-container { background: #fff; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 600px; }
+        .checkout-container h2 { text-align: center; color: #007bff; }
+        #summary-items li { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #eee; }
+        #summary-total { font-weight: bold; font-size: 1.3em; text-align: right; margin-top: 15px; color: #28a745; }
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 5px; }
+        .form-group input, .form-group textarea { width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        button { width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; margin-top: 10px; }
+        button.back-btn {
+            background: #6c757d;
+            margin-top: 0; /* Bỏ margin-top của nút cũ */
+            margin-bottom: 10px; /* Tạo khoảng cách với nút Xác nhận */
+        }
+        button.back-btn:hover {
+            background: #5a6268;
+        }
+    </style>
+</head>
+<body>
+    <div class="checkout-container">
+        <h2>Xác nhận đơn hàng</h2>
+        
+        <h3>1. Thông tin giao hàng</h3>
+        <form id="checkout-form">
+            <div class="form-group">
+                <label for="ten_nguoinhan">Tên người nhận:</label>
+                <input type="text" id="ten_nguoinhan" required>
+            </div>
+            <div class="form-group">
+                <label for="sdt_nguoinhan">Số điện thoại:</label>
+                <input type="text" id="sdt_nguoinhan" required>
+            </div>
+            <div class="form-group">
+                <label for="diachi_giaohang">Địa chỉ giao hàng:</label>
+                <textarea id="diachi_giaohang" rows="3" required></textarea>
+            </div>
+            <div class="form-group">
+                <label for="ghichu">Lời nhắn (trên thiệp):</label>
+                <textarea id="ghichu" rows="2"></textarea>
+            </div>
+        </form>
+
+        <h3>2. Chi tiết đơn hàng</h3>
+        <ul id="summary-items">
+            </ul>
+        <div id="summary-total">Tổng cộng: 0 đ</div>
+        <button type="button" onclick="goBackToShop()" class="back-btn">« Quay lại giỏ hàng</button>
+        
+        <button onclick="submitOrder()">Xác nhận Đặt hàng</button>
+    </div>
+
+    <script>
+        const API_SUBMIT_ORDER_URL = 'http://localhost/ql_cuahanghoa/api/create_order_public.php'; // (API này bạn cần tạo)
+        let cart = [];
+
+        // 1. Tải giỏ hàng từ localStorage
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedCart = localStorage.getItem('customerCart');
+            if (savedCart) {
+                cart = JSON.parse(savedCart);
+                updateSummaryUI();
+            } else {
+                // Không có giỏ hàng, quay lại trang shop
+                alert('Giỏ hàng trống!');
+                window.location.href = 'shop.html';
+            }
+        });
+
+        // 2. Hiển thị tóm tắt
+        function updateSummaryUI() {
+            const summaryItems = document.getElementById('summary-items');
+            const summaryTotal = document.getElementById('summary-total');
+            summaryItems.innerHTML = '';
+            let total = 0;
+
+            cart.forEach(item => {
+                summaryItems.innerHTML += `
+                    <li>
+                        <span>${item.tensp} (x${item.soluong})</span>
+                        <strong>${(item.gia * item.soluong).toLocaleString('vi-VN')} đ</strong>
+                    </li>
+                `;
+                total += item.gia * item.soluong;
+            });
+            summaryTotal.innerText = `Tổng cộng: ${total.toLocaleString('vi-VN')} đ`;
+        }
+        function goBackToShop() {
+           
+            window.location.href = 'shop.html';
+        }
+        
+        // 3. (Gợi ý) Gửi đơn hàng
+        async function submitOrder() {
+            // Lấy dữ liệu form
+            const ten_nguoinhan = document.getElementById('ten_nguoinhan').value;
+            const sdt_nguoinhan = document.getElementById('sdt_nguoinhan').value;
+            const diachi_giaohang = document.getElementById('diachi_giaohang').value;
+            const ghichu = document.getElementById('ghichu').value;
+            
+            if (!ten_nguoinhan || !sdt_nguoinhan || !diachi_giaohang) {
+                alert('Vui lòng điền đầy đủ Tên, SĐT và Địa chỉ giao hàng!');
+                return;
+            }
+            
+            // Đóng gói dữ liệu để gửi đi
+            const orderData = {
+                shipping: {
+                    ten_nguoinhan: ten_nguoinhan,
+                    sdt_nguoinhan: sdt_nguoinhan,
+                    diachi_giaohang: diachi_giaohang,
+                    ghichu: ghichu
+                },
+                items: cart // 'cart' là biến toàn cục chứa giỏ hàng
+            };
+
+            try {
+                const res = await fetch(API_SUBMIT_ORDER_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(orderData)
+                });
+                const result = await res.json();
+                
+                alert(result.message); // Hiển thị thông báo (thành công hoặc lỗi)
+
+                if (result.success) {
+                    // Xóa giỏ hàng và quay về shop
+                    localStorage.removeItem('customerCart');
+                    window.location.href = 'shop.html';
+                }
+            } catch (error) {
+                alert('Lỗi: Không thể kết nối đến máy chủ.');
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cửa hàng hoa</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f9f9f9; }
+        .container { display: flex; max-width: 1200px; margin: 20px auto; }
+        .product-grid { flex: 3; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+        .product-card { background: #fff; border: 1px solid #eee; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); text-align: center; }
+        .product-card img { width: 100%; height: 200px; object-fit: cover; border-top-left-radius: 8px; border-top-right-radius: 8px; }
+        .product-card h3 { font-size: 1.1em; margin: 10px 0; }
+        .product-card .price { color: #28a745; font-weight: bold; margin-bottom: 10px; }
+        .product-card button { background: #28a745; color: white; border: none; padding: 10px 15px; border-radius: 4px; cursor: pointer; margin-bottom: 15px; }
+        .cart-sidebar { flex: 1; background: #fff; padding: 20px; margin-left: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .cart-sidebar h2 { text-align: center; }
+        #cart-items { list-style: none; padding: 0; }
+        #cart-items li { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #eee; }
+        #cart-total { font-weight: bold; font-size: 1.2em; text-align: right; margin-top: 15px; }
+        #checkout-btn { width: 100%; padding: 12px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; margin-top: 10px; }
+        #shop-nav {
+            display: flex;
+            justify-content: space-between; /* Đẩy 2 mục ra 2 bên */
+            align-items: center;
+            background: #fff;
+            padding: 0 40px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            color: #28a745;
+        }
+        #shop-nav a.logout-btn {
+            background: #6c757d;
+            color: white;
+            text-decoration: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+        }
+        #shop-nav a.logout-btn:hover {
+            background: #5a6268;
+        }
+    </style>
+</head>
+<body>
+    <nav id="shop-nav">
+        <h2>🌸 Cửa Hàng Hoa 🌸</h2>
+        <a href="#" onclick="logout()" class="logout-btn">Quay lại (Đăng xuất)</a>
+    </nav>
+    <div class="container">
+        <div class="product-grid" id="product-grid">
+            </div>
+
+        <div class="cart-sidebar">
+            <h2>Giỏ hàng</h2>
+            <ul id="cart-items">
+                </ul>
+            <div id="cart-total">Tổng: 0 đ</div>
+            <button id="checkout-btn" onclick="goToCheckout()">Đi đến Thanh toán</button>
+        </div>
+    </div>
+
+    <script>
+        const API_GET_PRODUCTS_URL = 'http://localhost/ql_cuahanghoa/api/get_products.php';
+        let cart = []; // Giỏ hàng (mảng)
+
+        // 1. Tải sản phẩm khi mở trang
+        document.addEventListener('DOMContentLoaded', async () => {
+            const savedCart = localStorage.getItem('customerCart');
+            if (savedCart) {
+                cart = JSON.parse(savedCart);
+                updateCartUI(); // Cập nhật lại giao diện giỏ hàng
+            }
+            try {
+                const res = await fetch(API_GET_PRODUCTS_URL);
+                const result = await res.json();
+                const grid = document.getElementById('product-grid');
+                grid.innerHTML = '';
+                
+                if (result.success) {
+                    result.data.forEach(sp => {
+                        grid.innerHTML += `
+                            <div class="product-card">
+                                <img src="${sp.hinhanh || 'images/placeholder.jpg'}" alt="${sp.tensp}">
+                                <h3>${sp.tensp}</h3>
+                                <div class="price">${sp.giaban.toLocaleString('vi-VN')} đ</div>
+                                <button onclick='addToCart(${JSON.stringify(sp)})'>Chọn mua</button>
+                            </div>
+                        `;
+                    });
+                }
+            } catch (error) {
+                document.getElementById('product-grid').innerHTML = 'Lỗi tải sản phẩm.';
+            }
+        });
+
+        // 2. Thêm vào giỏ hàng
+        function addToCart(product) {
+            const existingItem = cart.find(item => item.masp === product.masp);
+            if (existingItem) {
+                existingItem.soluong++;
+            } else {
+                cart.push({
+                    masp: product.masp,
+                    tensp: product.tensp,
+                    gia: product.giaban,
+                    soluong: 1
+                });
+            }
+            updateCartUI();
+        }
+
+        // 3. Cập nhật giao diện giỏ hàng
+        function updateCartUI() {
+            const cartItems = document.getElementById('cart-items');
+            const cartTotal = document.getElementById('cart-total');
+            cartItems.innerHTML = '';
+            let total = 0;
+
+            cart.forEach(item => {
+                cartItems.innerHTML += `
+                    <li>
+                        <span>${item.tensp} (x${item.soluong})</span>
+                        <strong>${(item.gia * item.soluong).toLocaleString('vi-VN')} đ</strong>
+                    </li>
+                `;
+                total += item.gia * item.soluong;
+            });
+            cartTotal.innerText = `Tổng: ${total.toLocaleString('vi-VN')} đ`;
+        }
+        
+        // 4. Đi đến trang thanh toán
+        function goToCheckout() {
+            if (cart.length === 0) {
+                alert('Giỏ hàng của bạn đang trống!');
+                return;
+            }
+            // Lưu giỏ hàng vào localStorage để trang checkout có thể đọc
+            localStorage.setItem('customerCart', JSON.stringify(cart));
+            // Chuyển hướng
+            window.location.href = 'checkout.html';
+        }
+        function logout() {
+            // SỬA DÒNG NÀY:
+            localStorage.removeItem('customerCart');
+            window.location.href = 'index.html'; // Đi vào thư mục 'web'
+        }
+    </script>
+</body>
+</html>

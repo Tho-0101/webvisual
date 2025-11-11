@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng nhập - Cửa hàng hoa</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        .login-container { background: #fff; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 300px; text-align: center; }
+        .login-container h2 { text-align: center; color: #333; }
+        .login-container div { margin-bottom: 1rem; }
+        .login-container label { display: block; margin-bottom: 5px; text-align: left; }
+        .login-container input { width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        
+        /* Nút chung */
+        .login-container button { width: 100%; padding: 10px; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; margin-top: 10px; }
+        
+        /* Nút Admin (màu xanh dương) */
+        .login-container button[type="submit"] {
+            background: #007bff;
+        }
+        .login-container button[type="submit"]:hover {
+            background: #0056b3;
+        }
+
+        /* === NÚT MỚI CHO KHÁCH (màu xanh lá) === */
+        .login-container button.guest-btn {
+            background: #28a745;
+        }
+        .login-container button.guest-btn:hover {
+            background: #218838;
+        }
+        
+        #error-message { color: red; text-align: center; margin-top: 10px; height: 20px; }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <h2>Chào mừng đến với cửa hàng hoa TCT</h2>
+        <form id="login-form" onsubmit="handleLogin(event)">
+            <div>
+                <label for="username">Tên đăng nhập :</label>
+                <input type="text" id="username">
+            </div>
+            <div>
+                <label for="password">Mật khẩu:</label>
+                <input type="password" id="password">
+            </div>
+            <button type="submit">Đăng nhập Admin</button>
+            <div id="error-message"></div>
+        </form>
+
+        <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
+
+        <button class="guest-btn" onclick="goToShopAsGuest()">
+            Vào xem hàng (Khách)
+        </button>
+    </div>
+
+ <script>
+        // !! Cập nhật URL này cho đúng !!
+        const API_LOGIN_URL = 'http://localhost/ql_cuahanghoa/api/login_process.php';
+
+        // Hàm xử lý đăng nhập Admin
+        async function handleLogin(event) {
+            event.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const errorDiv = document.getElementById('error-message');
+            errorDiv.innerText = '';
+
+            if (!username || !password) {
+                errorDiv.innerText = 'Vui lòng nhập tài khoản và mật khẩu Admin.';
+                return;
+            }
+
+            try {
+                const response = await fetch(API_LOGIN_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: username, password: password })
+                });
+
+                const result = await response.json();
+
+                if (result.success && result.role === 'admin') {
+                    // === ĐÃ SỬA LỖI CHUYỂN HƯỚNG ===
+                    // Vì login.html và index.html cùng nằm trong 'web/',
+                    // chúng ta chỉ cần gọi 'index.html'
+                    window.location.href = 'admin.html'; 
+                } else if (result.success && result.role !== 'admin') {
+                    errorDiv.innerText = 'Đây không phải tài khoản Admin.';
+                } else {
+                    errorDiv.innerText = result.message;
+                }
+            } catch (error) {
+                errorDiv.innerText = 'Lỗi kết nối. Vui lòng thử lại.';
+            }
+        }
+
+        // Hàm cho khách (đã đúng)
+        function goToShopAsGuest() {
+            // Chuyển đến 'shop.html' (cùng thư mục 'web/')
+           
+            window.location.href = 'shop.html';
+        }
+    </script>
+</body>
+</html>
